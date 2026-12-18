@@ -22,7 +22,10 @@ details{margin-top:18px;overflow:auto}summary{cursor:pointer;font-weight:650}foo
 <h1>Atividade sísmica em 2025</h1><p>Catálogo mundial do USGS · magnitude a partir de 2,5</p></div></header><main><section id="sismos"><small>01 / USGS</small><h2>Frequência de terremotos</h2>
 <div class="row"><label>Magnitude <select id="mag"><option value="0">≥ 2,5</option><option value="1">≥ 5,0</option></select></label><b id="conta"></b></div>
 <figure><div id="barras"></div><figcaption>Eventos por mês UTC. O eixo inicia em zero. A cobertura da rede afeta a frequência observada.</figcaption></figure>
-<p id="pico"></p></section>
+<p id="pico" aria-live="polite"></p>
+<h3>Onde houve mais registros?</h3>
+<table><thead><tr><th>Grupo regional do USGS</th><th id="corte">Terremotos</th></tr></thead><tbody id="ranking"></tbody></table>
+<p>Os cinco grupos com mais registros seguem o filtro de magnitude. A região vem do trecho final da descrição de localização do USGS e pode incluir áreas marítimas. A contagem não mede risco geológico.</p></section>
 <section id="dados"><small>02 / Engenharia de dados</small><h2>Da API aos indicadores</h2>
 <p>O Auto Loader levou os 12 arquivos mensais do USGS para a Bronze. A Silver manteve a revisão mais recente de cada evento e filtrou os terremotos.</p>
 <p>Dos 29.336 registros originais, 243 eram de outros tipos. Os 29.093 terremotos restantes formam a base das análises por mês, magnitude e região.</p>
@@ -30,7 +33,7 @@ details{margin-top:18px;overflow:auto}summary{cursor:pointer;font-weight:650}foo
 <p id="audit"></p><p>Cada tabela Gold agrupa os mesmos terremotos por um critério diferente. Para conferir os totais, compare cada uma separadamente com a Silver.</p></section>
 <footer>Fonte · <a href="https://earthquake.usgs.gov/fdsnws/event/1/">USGS</a> · Recorte histórico de 2025<p><strong>Autor</strong><br>Ricardo Zamonari</p></footer></main>
 <script>
-const d={"m": [[2239, 152, 7.1], [2167, 129, 7.6], [2222, 115, 7.7], [2113, 156, 6.9], [2003, 143, 7.4], [1997, 118, 6.6], [4159, 413, 8.8], [3056, 219, 7.5], [2348, 194, 7.8], [1998, 178, 7.6], [1925, 153, 6.8], [2866, 158, 7.6]], "data": "2026-12-18", "tabelas": [["eventos", 29093, 29093], ["terremotos_por_magnitude", 7, 29093], ["terremotos_por_mes", 12, 29093], ["terremotos_por_regiao", 293, 29093]]}, el=id=>document.getElementById(id), num=(v,k=0)=>v.toLocaleString('pt-BR',{minimumFractionDigits:k,maximumFractionDigits:k}),mes='Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez'.split(' ');
+const d={"m": [[2239, 152, 7.1], [2167, 129, 7.6], [2222, 115, 7.7], [2113, 156, 6.9], [2003, 143, 7.4], [1997, 118, 6.6], [4159, 413, 8.8], [3056, 219, 7.5], [2348, 194, 7.8], [1998, 178, 7.6], [1925, 153, 6.8], [2866, 158, 7.6]], "regioes": [[["Alaska", 6745], ["Russia", 4094], ["Indonesia", 1431], ["Japan", 1074], ["CA", 1006]], [["Russia", 508], ["Indonesia", 144], ["Japan", 127], ["Papua New Guinea", 123], ["Philippines", 91]]], "data": "2026-12-18", "tabelas": [["eventos", 29093, 29093], ["terremotos_por_magnitude", 7, 29093], ["terremotos_por_mes", 12, 29093], ["terremotos_por_regiao", 293, 29093]]}, el=id=>document.getElementById(id), num=(v,k=0)=>v.toLocaleString('pt-BR',{minimumFractionDigits:k,maximumFractionDigits:k}),mes='Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez'.split(' ');
 function plot(id,vs,offset,line){
  const lo=line?Math.min(...vs)-.06:0,hi=Math.max(...vs)+(line?.06:0),step=840/vs.length,x=i=>64+step*(i+.5),y=v=>212-170*(v-lo)/(hi-lo||1);
  let svg='<svg viewBox="0 0 930 256" role="img" aria-label="'+(line?'Eventos':'Contagem mensal de terremotos')+'" fill="#183b41" font-size="14" text-anchor="middle">';
@@ -42,5 +45,12 @@ function plot(id,vs,offset,line){
 function sismos(){const v=d.m.map(r=>r[+el('mag').value]),max=Math.max(...v);plot('barras',v,0,false);el('conta').textContent=num(v.reduce((a,b)=>a+b))+' terremotos';el('pico').textContent='Pico em '+mes[v.indexOf(max)]+' com '+num(max)+' eventos.'}
 const tr=r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>';el('tabelas').innerHTML=d.tabelas.map(r=>tr([r[0],num(r[1]),num(r[2])])).join('');
 el('audit').textContent='Auditoria do snapshot em '+d.data.split('-').reverse().join('/')+' (UTC). As três Gold foram recalculadas por grupo e medida com base na Silver.';
-el('mag').onchange=sismos;sismos();
+function atualizar(){
+  const corte=Number(el('mag').value);
+  sismos();
+  el('corte').textContent=corte===1?'Magnitude ≥ 5,0':'Magnitude ≥ 2,5';
+  el('ranking').innerHTML=d.regioes[corte].map(([nome,total])=>tr([nome,num(total)])).join('');
+}
+el('mag').onchange=atualizar;
+atualizar();
 </script></html>

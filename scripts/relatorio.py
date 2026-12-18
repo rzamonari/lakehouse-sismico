@@ -1,6 +1,7 @@
 """Relatório independente de rede, derivado exclusivamente do snapshot auditado."""
 
 import json
+from html import escape
 from pathlib import Path
 from scripts.auditar import auditar, ROOT
 
@@ -49,6 +50,16 @@ def render():
     ]
     dados = dict(
         m=linhas,
+        regioes=[
+            [
+                [escape(str(r.regiao)), int(getattr(r, coluna))]
+                for r in d["terremotos_por_regiao"]
+                .sort_values([coluna, "regiao"], ascending=[False, True])
+                .head(5)
+                .itertuples()
+            ]
+            for coluna in ("quantidade", "m5_ou_mais")
+        ],
         data=json.loads((ROOT / "manifest.json").read_text())["auditado_utc"][:10],
         tabelas=[
             [k, len(v), int(v.quantidade.sum()) if "quantidade" in v else len(v)]

@@ -77,7 +77,7 @@ Julho concentrou **413 dos 2.128 eventos de magnitude 5 ou superior** do ano, ce
 
 O [dashboard do Databricks](dashboards/pleno.lvdash.json) tem três páginas. A primeira acompanha a frequência mensal e os eventos de magnitude 5 ou superior. A segunda compara as faixas de magnitude e as dez regiões com mais eventos desse porte. A terceira confere os totais da Silver e das três Gold.
 
-Para explorar os dados sem acesso ao workspace, baixe e abra [`docs/index.html`](docs/index.html) no navegador. O relatório funciona offline. O [aplicativo Streamlit](app.py) inclui filtros de mês e magnitude, mapa de epicentros e exportação em CSV. O mapa-base pode exigir conexão com a internet.
+Para explorar os dados sem acesso ao workspace, baixe e abra [`docs/index.html`](docs/index.html) no navegador. O relatório funciona offline. Alterne a magnitude mínima entre 2,5 e 5,0 para comparar a frequência mensal e os cinco grupos regionais com mais registros. O [aplicativo Streamlit](app.py) inclui filtros de mês e magnitude, mapa de epicentros e exportação em CSV. O mapa-base pode exigir conexão com a internet.
 
 ## Como reproduzir
 

@@ -22,7 +22,10 @@ details{margin-top:18px;overflow:auto}summary{cursor:pointer;font-weight:650}foo
 <h1>Atividade sísmica em 2025</h1><p>Catálogo mundial do USGS · magnitude a partir de 2,5</p></div></header><main><section id="sismos"><small>01 / USGS</small><h2>Frequência de terremotos</h2>
 <div class="row"><label>Magnitude <select id="mag"><option value="0">≥ 2,5</option><option value="1">≥ 5,0</option></select></label><b id="conta"></b></div>
 <figure><div id="barras"></div><figcaption>Eventos por mês UTC. O eixo inicia em zero. A cobertura da rede afeta a frequência observada.</figcaption></figure>
-<p id="pico"></p></section>
+<p id="pico" aria-live="polite"></p>
+<h3>Onde houve mais registros?</h3>
+<table><thead><tr><th>Grupo regional do USGS</th><th id="corte">Terremotos</th></tr></thead><tbody id="ranking"></tbody></table>
+<p>Os cinco grupos com mais registros seguem o filtro de magnitude. A região vem do trecho final da descrição de localização do USGS e pode incluir áreas marítimas. A contagem não mede risco geológico.</p></section>
 <section id="dados"><small>02 / Engenharia de dados</small><h2>Da API aos indicadores</h2>
 <p>O Auto Loader levou os 12 arquivos mensais do USGS para a Bronze. A Silver manteve a revisão mais recente de cada evento e filtrou os terremotos.</p>
 <p>Dos 29.336 registros originais, 243 eram de outros tipos. Os 29.093 terremotos restantes formam a base das análises por mês, magnitude e região.</p>
@@ -42,5 +45,12 @@ function plot(id,vs,offset,line){
 function sismos(){const v=d.m.map(r=>r[+el('mag').value]),max=Math.max(...v);plot('barras',v,0,false);el('conta').textContent=num(v.reduce((a,b)=>a+b))+' terremotos';el('pico').textContent='Pico em '+mes[v.indexOf(max)]+' com '+num(max)+' eventos.'}
 const tr=r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>';el('tabelas').innerHTML=d.tabelas.map(r=>tr([r[0],num(r[1]),num(r[2])])).join('');
 el('audit').textContent='Auditoria do snapshot em '+d.data.split('-').reverse().join('/')+' (UTC). As três Gold foram recalculadas por grupo e medida com base na Silver.';
-el('mag').onchange=sismos;sismos();
+function atualizar(){
+  const corte=Number(el('mag').value);
+  sismos();
+  el('corte').textContent=corte===1?'Magnitude ≥ 5,0':'Magnitude ≥ 2,5';
+  el('ranking').innerHTML=d.regioes[corte].map(([nome,total])=>tr([nome,num(total)])).join('');
+}
+el('mag').onchange=atualizar;
+atualizar();
 </script></html>
