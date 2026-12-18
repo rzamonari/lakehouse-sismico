@@ -1,0 +1,103 @@
+# Lakehouse Pleno | câmbio e sismos em 2025
+
+## 1. Arquitetura e premissas
+
+O [projeto final](https://ckoliveiraa.github.io/lakehouse-sismico/projeto-final.html) exclui USGS e EMSC. A entrega avaliativa usa **sgs1**, série 1 do [Banco Central](https://dadosabertos.bcb.gov.br/dataset/1-taxa-de-cambio---livre---dolar-americano-venda---diario). Para uma equipe de compras em dólar, em quais meses a cotação média de venda foi maior e quantos dias ficaram em cada faixa de preço? A média atribui peso igual a cada dia publicado. Fins de semana sem publicação não entram no denominador.
+
+A trilha complementar **usgs** reproduz a coleta do [catálogo sísmico](https://earthquake.usgs.gov/fdsnws/event/1/). Onde concentrar a revisão de terremotos M5+ e como as magnitudes se distribuem? Os indicadores descrevem o catálogo observado. Cobertura instrumental e rótulos de localização impedem inferir risco regional diretamente.
+
+API → volume landing → Auto Loader → Bronze Delta → Silver Delta → duas Gold Delta por fonte. Os catálogos próprios pleno_cambio e pleno_sismos isolam as fontes e preservam o catálogo de aula. Tabelas e volumes gerenciados pelo Unity Catalog, sem LOCATION ou credenciais externas. A identidade do Job precisa criar catálogos e objetos ou receber privilégios equivalentes nos destinos existentes. Para BI, conceder USE CATALOG, USE SCHEMA e SELECT apenas na Gold.
+
+## 2. Repositório
+
+```text
+├── databricks.yml             Job serverless e dependências
+├── notebooks/
+│   ├── coleta.py              módulo Python importado pela Bronze
+│   ├── bronze.py              provisionamento, coleta e ingestão
+│   ├── silver.py              contrato, qualidade e MERGE
+│   └── gold.py                indicadores e totais de controle
+├── consultas.sql              consumo, histórico e time travel
+├── requirements.txt           cliente HTTP para teste local
+├── tests/test_coleta.py       testes sem rede
+└── README.md
+```
+
+## 3. Operação e implementação
+
+### Git Folder e Job
+
+1. Criar um repositório GitHub vazio, associar o remoto e publicar a main após revisão. No Databricks, conectar a conta GitHub em Settings → Linked accounts. Em Workspace → Create → Git folder, clonar pela URL e selecionar main. Para evoluir, criar uma branch no Git Folder, fazer commits por etapa, abrir PR e integrar na main.
+2. Usar Databricks CLI com suporte a bundles e login OAuth. Na raiz do clone, executar os comandos abaixo. O perfil deve apontar ao workspace Free Edition pretendido. A CLI lê as credenciais fora do repositório.
+3. Em Jobs & Pipelines, abrir o Job com sufixo pleno-lakehouse, conferir os parâmetros em Run now with different parameters e acompanhar a saída de cada task. Para reproduzir manualmente na UI, criar Job com compute serverless, concorrência 1, parâmetros ano=2025, fonte=sgs1 e extrair=sim. Criar três tasks Notebook a partir da pasta notebooks no Git Folder, bronze → silver → gold, cada uma dependente do sucesso da anterior. Os parâmetros do Job são propagados aos widgets. Manter coleta.py ao lado de bronze.py. Evitar dois Jobs escrevendo no mesmo destino.
+
+```bash
+databricks auth login --host https://SEU-WORKSPACE --profile lakehouse
+databricks bundle validate -p lakehouse
+databricks bundle deploy -p lakehouse
+databricks bundle run -p lakehouse pipeline --params fonte=sgs1,ano=2025,extrair=sim
+databricks bundle run -p lakehouse pipeline --params fonte=sgs1,ano=2025,extrair=nao
+databricks bundle run -p lakehouse pipeline --params fonte=usgs,ano=2025,extrair=sim
+```
+
+Usar anos completos. extrair=nao exige os doze meses na landing e dispensa rede. A primeira execução requer acesso HTTPS às APIs. Se o workspace restringir a rede, executar localmente python notebooks/coleta.py sgs1 2025 e enviar a pasta dados/sgs1/ano=2025 inteira para /Volumes/pleno_cambio/bronze/landing/sgs1/ano=2025 após criar o volume. Para USGS trocar a fonte e o catálogo. Não sobrepor arquivos já ingeridos.
+
+### Landing e Bronze
+
+A fatia parametrizada é fonte e ano. Para SGS, a fonte seleciona a série 1. O módulo solicita 12 janelas mensais independentes com dataInicial e dataFinal inclusivas. O SGS retorna uma lista sem total separado. Comparamos seu comprimento com o arquivo relido e a Bronze. Essa conferência não detecta omissões da própria API. USGS usa minmagnitude=2.5, time-asc e fim às 23:59:59.999 UTC. Compara /count, maxAllowed, metadata.count e tamanho de features. Mês vazio, excesso do limite ou divergência interrompem a carga. Subdividir a janela se exceder o limite. Há retentativas com espera progressiva para 429 e falhas transitórias.
+
+Em /Volumes/<catálogo>/bronze/landing/<fonte>/ano=AAAA/mes=MM, cada nome contém captura UTC e SHA-256 dos itens. Só alterações em relação à última lista geram novo arquivo. O corpo original fica intacto. A Bronze usa binaryFile, uma linha por arquivo com bytes, caminho, ano e instante de ingestão. O checkpoint em bronze/checkpoints/<fonte>/<ano> controla availableNow. Compara caminhos, hashes dos bytes e registros por arquivo. Não remover checkpoint isoladamente. Se uma gravação for interrompida, verificar o arquivo incompleto antes de retomar e preservar os já processados.
+
+### Silver e Gold
+
+O contrato SQL documenta tipos e colunas. A Silver explode arrays e lê todo o histórico da fonte, escolha adequada à escala anual do curso. O parâmetro ano limita a ingestão. Silver e Gold acumulam todos os anos ingeridos.
+
+| Fonte | Chave e versão | Escopo e consumo |
+|---|---|---|
+| SGS 1 | dia, versão da captura UTC pois a API não informa revisão | Todos os dias publicados. Média, mínimo e máximo mensais e faixas de R$ 0,25 com teto exclusivo |
+| USGS | id, versão properties.updated em milissegundos | Apenas earthquake após ordenar revisões. Grau inteiro por floor e região aproximada pelo último trecho de place após vírgula |
+
+Em empate, o caminho desempata a seleção. A versão igual nunca sobrescreve o destino. O SGS versiona o snapshot mensal inteiro. Uma alteração pode atualizar também dias sem mudança de preço. O pipeline não infere exclusões por ausência na API. Uma reclassificação explícita mais recente para outro tipo remove o terremoto da Silver. Profundidades negativas são preservadas. As Gold são reconstruídas com CREATE OR REPLACE e COMMENT. Ver consultas.sql para exemplos.
+
+## 4. Validação e recuperação
+
+```bash
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests
+```
+
+Os testes cobrem calendário bissexto, datas fora da fatia, duplicatas, resposta vazia, divergência de /count, corrupção e replay. Na Silver o notebook imprime as violações e falha antes do MERGE se qualquer uma for positiva.
+
+- Ambas as fontes exigem chave preenchida, versão presente e chave única dentro do arquivo. Repetições entre snapshots são esperadas.
+- SGS exige valor decimal positivo e dia até hoje. A faixa observada de R$ 5,2729 a R$ 6,2086 em 2025 não vira limite permanente.
+- USGS exige latitude e longitude válidas, instante existente e não futuro, tipo presente e magnitude a partir de 2,5. A profundidade mínima observada foi −3,42 km.
+
+O controle verifica chaves únicas no destino e na origem, versões e cardinalidade após o MERGE. A segunda aplicação imediata deve alterar zero linhas. Cada Gold deve somar a quantidade da Silver. Uma falha bloqueia as tasks seguintes. Corrigir a causa e repetir o Job. As transações Delta são por tabela. Consultar DESCRIBE HISTORY e a versão retida antes de investigar uma regressão. A versão 0 pode representar apenas a criação da tabela.
+
+### Evidência de execução em 2025 (ano dos dados)
+
+Resultados observados nos notebooks de produção do exercício, com extrair=sim. Os totais podem mudar se as fontes revisarem 2025.
+
+| Indicador | SGS 1 | USGS |
+|---|---:|---:|
+| Arquivos mensais | 12 | 12 |
+| Itens API = landing = Bronze | 252 | 29.336 |
+| Revisões excedentes | 0 | 0 |
+| Fora do escopo | 0 | 243 |
+| Silver | 252 | 29.093 |
+| Soma de quantidade em cada Gold | 252 | 29.093 |
+| Linhas alteradas no segundo MERGE | 0 | 0 |
+
+As três tasks concluíram em ambos os fluxos. Cada regra listada na seção 4 registrou zero violações. Os 243 itens excluídos eram 232 explosões de mineração, 4 explosões, 4 outros eventos, 2 deslizamentos e 1 erupção vulcânica. Na conferência local do câmbio, janeiro teve a maior média diária (R$ 6,0218) e novembro a menor (R$ 5,3409), arredondadas a quatro casas.
+
+A primeira execução SGS falhou na interpretação da captura com 20 dígitos. A correção converte os primeiros 14 dígitos em timestamp e adiciona os seis dígitos de microssegundos. O novo run reutilizou a Bronze e fechou com 12 arquivos.
+
+## 5. Checklist de submissão
+
+- [ ] Confirmar com o suporte a aceitação após o prazo oficial de 11/12/2026.
+- [ ] Submeter a trilha SGS 1 com pergunta de compras, decisões e totais. Identificar USGS como exercício complementar.
+- [ ] Revisar o histórico por segredos, publicar main, conferir acesso público sem login e sincronizar o Git Folder.
+- [ ] Anexar print do run SGS com as três tasks verdes, saídas de qualidade e segundo MERGE, conferências e relato da falha corrigida.
+- [ ] Preencher o formulário da plataforma com o link público.
+
+Referências do curso e transcrição fornecida, em especial a discussão final sobre a entrega. [Aula 1](https://ckoliveiraa.github.io/lakehouse-sismico/aula-1.html) para governança, [aula 2](https://ckoliveiraa.github.io/lakehouse-sismico/aula-2.html) para ingestão, [aula 3](https://ckoliveiraa.github.io/lakehouse-sismico/aula-3.html) para contratos e [aula 4](https://ckoliveiraa.github.io/lakehouse-sismico/aula-4.html) para indicadores e Job.
