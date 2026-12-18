@@ -1,5 +1,10 @@
 bundle:
   name: pleno-lakehouse
+sync:
+  exclude:
+    - snapshot/**
+    - dados/**
+    - "*.zip"
 resources:
   jobs:
     pipeline:
@@ -9,6 +14,7 @@ resources:
         - {name: ano, default: "2025"}
         - {name: fonte, default: "sgs1"}
         - {name: extrair, default: "sim"}
+        - {name: exportar, default: "nao"}
       tasks:
         - task_key: bronze
           notebook_task:

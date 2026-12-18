@@ -43,7 +43,8 @@ else:
     chave = "id"
     regras = {"coordenadas":"latitude IS NULL OR longitude IS NULL OR abs(latitude)>90 OR abs(longitude)>180",
               "tempo":"ocorrido_em IS NULL OR ocorrido_em > current_timestamp()",
-              "classificacao":"tipo IS NULL OR magnitude IS NULL OR magnitude < 2.5"}
+              "profundidade_invalida":"profundidade IS NULL OR isnan(profundidade) OR abs(profundidade) = double('Infinity')",
+              "classificacao":"tipo IS NULL OR magnitude IS NULL OR magnitude < 2.5 OR isnan(magnitude) OR magnitude = double('Infinity')"}
     escopo = "tipo = 'earthquake'"
 
 sql(f"""CREATE TABLE IF NOT EXISTS {silver} ({contrato},

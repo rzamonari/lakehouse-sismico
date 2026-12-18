@@ -1,17 +1,45 @@
 # Lakehouse Pleno | câmbio e sismos em 2025
 
+**Abra o painel** com Python 3.12 e os comandos abaixo. No Windows, após instalar as dependências, também é possível clicar duas vezes em **Visualizar.cmd**. Os oito Parquet acompanham o projeto. Não é preciso iniciar o Databricks. A base cartográfica pode exigir internet.
+
+```bash
+python -m pip install -r requirements.txt
+python -m scripts.auditar
+python -m streamlit run app.py --server.address localhost
+```
+
+Em **Câmbio**, escolha os meses e o valor diário em dólares. **Terremotos** permite filtrar por magnitude, ver epicentros e baixar os eventos. **Auditoria** mostra a Silver e as Gold completas. O painel usa dados históricos exportados, sem atualização em tempo real.
+
+```mermaid
+flowchart LR
+    A[API mensal] --> B[Volume landing]
+    B --> C[Auto Loader]
+    C --> D[Bronze Delta]
+    D --> E[Silver validada]
+    E --> F[3 Gold por fonte]
+    E --> G[Parquet]
+    F --> G
+    G --> H[Auditoria local]
+    H --> I[Streamlit]
+```
+
 ## 1. Arquitetura e premissas
 
 O [projeto final](https://ckoliveiraa.github.io/lakehouse-sismico/projeto-final.html) exclui USGS e EMSC. A entrega avaliativa usa **sgs1**, série 1 do [Banco Central](https://dadosabertos.bcb.gov.br/dataset/1-taxa-de-cambio---livre---dolar-americano-venda---diario). Para uma equipe de compras em dólar, em quais meses a cotação média de venda foi maior e quantos dias ficaram em cada faixa de preço? A média atribui peso igual a cada dia publicado. Fins de semana sem publicação não entram no denominador.
 
 A trilha complementar **usgs** reproduz a coleta do [catálogo sísmico](https://earthquake.usgs.gov/fdsnws/event/1/). Onde concentrar a revisão de terremotos M5+ e como as magnitudes se distribuem? Os indicadores descrevem o catálogo observado. Cobertura instrumental e rótulos de localização impedem inferir risco regional diretamente.
 
-API → volume landing → Auto Loader → Bronze Delta → Silver Delta → duas Gold Delta por fonte. Os catálogos próprios pleno_cambio e pleno_sismos isolam as fontes e preservam o catálogo de aula. Tabelas e volumes gerenciados pelo Unity Catalog, sem LOCATION ou credenciais externas. A identidade do Job precisa criar catálogos e objetos ou receber privilégios equivalentes nos destinos existentes. Para BI, conceder USE CATALOG, USE SCHEMA e SELECT apenas na Gold.
+Os catálogos próprios pleno_cambio e pleno_sismos isolam as fontes e preservam o catálogo de aula. Tabelas e volumes gerenciados pelo Unity Catalog, sem LOCATION ou credenciais externas. A identidade do Job precisa criar catálogos e objetos ou receber privilégios equivalentes nos destinos existentes. Para BI, conceder USE CATALOG, USE SCHEMA e SELECT apenas na Gold. Restringir READ VOLUME no volume portfolio aos responsáveis pela exportação, pois inclui detalhe da Silver.
 
 ## 2. Repositório
 
 ```text
 ├── databricks.yml             Job serverless e dependências
+├── app.py                     painel Streamlit
+├── Visualizar.cmd             inicializador Windows
+├── scripts/                   download via CLI e auditoria independente
+├── snapshot/                  Parquet e manifesto SHA-256
+├── tests/test_snapshot.py     qualidade, reconciliação e interface
 ├── notebooks/
 │   ├── coleta.py              módulo Python importado pela Bronze
 │   ├── bronze.py              provisionamento, coleta e ingestão
@@ -41,6 +69,19 @@ databricks bundle run -p lakehouse pipeline --params fonte=usgs,ano=2025,extrair
 ```
 
 Usar anos completos. extrair=nao exige os doze meses na landing e dispensa rede. A primeira execução requer acesso HTTPS às APIs. Se o workspace restringir a rede, executar localmente python notebooks/coleta.py sgs1 2025 e enviar a pasta dados/sgs1/ano=2025 inteira para /Volumes/pleno_cambio/bronze/landing/sgs1/ano=2025 após criar o volume. Para USGS trocar a fonte e o catálogo. Não sobrepor arquivos já ingeridos.
+
+### Renovar a cópia de 2025
+
+O parâmetro exportar vale nao por padrão. Com sim, o Job substitui os diretórios anuais dedicados em /Volumes/<catálogo>/gold/portfolio/2025. Execute uma fonte por vez e aguarde sucesso nas duas antes de baixar. Use extrair=sim para consultar novamente as APIs se desejar atualizar também a landing.
+
+```bash
+databricks bundle run -p lakehouse pipeline --params fonte=sgs1,ano=2025,extrair=nao,exportar=sim
+databricks bundle run -p lakehouse pipeline --params fonte=usgs,ano=2025,extrair=nao,exportar=sim
+python -m scripts.baixar
+python -m scripts.auditar
+```
+
+O script usa o perfil lakehouse. Valida o download temporário antes de substituir a cópia local. A auditoria recalcula em pandas cada grupo e medida das seis Gold, verifica chaves, datas, escopo e limites físicos e compara hashes com o manifesto. O hash detecta mudanças desde a geração e não autentica a origem. Os caminhos internos dos arquivos da Silver são omitidos da cópia. A Gold trimestral simula US$ 10 mil por dia cotado. A nova Gold mensal sísmica inclui frequência, média, máximo e contagem M5+.
 
 ### Landing e Bronze
 
@@ -93,6 +134,14 @@ As três tasks concluíram em ambos os fluxos. Cada regra listada na seção 4 r
 A primeira execução SGS falhou na interpretação da captura com 20 dígitos. A correção converte os primeiros 14 dígitos em timestamp e adiciona os seis dígitos de microssegundos. O novo run reutilizou a Bronze e fechou com 12 arquivos.
 
 ## 5. Checklist de submissão
+
+### Comparação com o modelo do curso
+
+O [modelo sísmico de referência](https://github.com/alexscosta90/lakehouse-sismico) combina USGS e EMSC, com chave composta por catálogo e evento. Este projeto mantém câmbio e sismos separados, pois uma cotação diária e um evento geológico não compartilham grão ou chave. Cada execução processa uma fonte. O cenário de compras em dólar é a análise avaliativa. A comparação entre catálogos sísmicos e a camada de densidade do modelo ficam fora desse escopo.
+
+Na nova exportação, as seis Gold contêm 332 grupos ao todo. O pico mensal da USGS foi julho, com 4.159 terremotos, dos quais 413 atingiram magnitude 5 ou superior. Na simulação cambial, o terceiro trimestre teve o maior desembolso (R$ 3.596.237 em 66 dias), apesar de o primeiro ter a maior cotação média (R$ 5,8522 em 61 dias). Para comparar preços, use a média. Para dimensionar caixa, leve em conta também a quantidade de dias de compra.
+
+Os oito testes cobrem coleta, integridade, chave duplicada, troca de contagens que preserva o total e navegação nos filtros do painel. Não há publicação automática no GitHub ou no Streamlit Cloud.
 
 - [ ] Confirmar com o suporte a aceitação após o prazo oficial de 11/12/2026.
 - [ ] Submeter a trilha SGS 1 com pergunta de compras, decisões e totais. Identificar USGS como exercício complementar.
