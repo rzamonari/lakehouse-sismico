@@ -1,4 +1,4 @@
-# Lakehouse Sísmico | Pleno 2025
+# Lakehouse Sísmico
 
 **Em que mês o USGS registrou mais terremotos e quais regiões concentraram os eventos de magnitude 5 ou superior?** O pipeline coleta o catálogo mundial do USGS, mantém a revisão mais recente de cada evento e organiza os dados por mês, magnitude e região no Databricks.
 

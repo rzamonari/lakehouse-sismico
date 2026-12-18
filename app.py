@@ -3,7 +3,7 @@
 import streamlit as st
 from scripts.auditar import auditar
 
-st.set_page_config(page_title="Lakehouse Sísmico | 2025", layout="wide")
+st.set_page_config(page_title="Lakehouse Sísmico", layout="wide")
 st.markdown(
     """<style>.block-container{max-width:1450px;padding-top:3rem}
 [data-testid="stMetric"]{border-top:3px solid #129483;padding:12px 0}
