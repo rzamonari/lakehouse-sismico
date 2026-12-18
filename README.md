@@ -1,5 +1,14 @@
 # Lakehouse Pleno | câmbio e sismos em 2025
 
+**Como o preço e o número de dias cotados afetam o caixa de uma empresa que compra dólares diariamente?** Em 2025, o primeiro trimestre teve o maior preço médio, mas o terceiro exigiu mais caixa na simulação. A análise complementar de terremotos usa o mesmo pipeline e permanece separada do estudo de câmbio.
+
+| Forma de consulta | Acesso e atualização |
+|---|---|
+| [Relatório executivo](docs/index.html) | Baixe e abra o HTML no navegador. Funciona sem login ou internet. Para hospedar, selecione main e /docs em Settings → Pages no GitHub. |
+| [Dashboard Databricks](dashboards/pleno.lvdash.json) | Quatro páginas e oito consultas às tabelas de 2025. Após o deploy, obtenha o endereço com `databricks bundle summary -p lakehouse`. |
+| [Streamlit](app.py) | Filtros, mapa, simulação, auditoria e exportação de CSV sobre os Parquet locais. |
+| [Validação e limitações](docs/VALIDACAO.md) | Evidências das conferências, método temporal, escopo e comparação com a referência. |
+
 **Abra o painel** com Python 3.12 e os comandos abaixo. No Windows, após instalar as dependências, também é possível clicar duas vezes em **Visualizar.cmd**. Os oito Parquet acompanham o projeto. Não é preciso iniciar o Databricks. A base cartográfica pode exigir internet.
 
 ```bash
@@ -35,6 +44,9 @@ Os catálogos próprios pleno_cambio e pleno_sismos isolam as fontes e preservam
 
 ```text
 ├── databricks.yml             Job serverless e dependências
+├── dashboards/                dashboard nativo versionado
+├── docs/                      relatório offline e validação
+├── .github/workflows/         verificação de push e pull request
 ├── app.py                     painel Streamlit
 ├── Visualizar.cmd             inicializador Windows
 ├── scripts/                   download via CLI e auditoria independente
@@ -72,6 +84,8 @@ Usar anos completos. extrair=nao exige os doze meses na landing e dispensa rede.
 
 ### Renovar a cópia de 2025
 
+O recurso de dashboard usa o SQL Warehouse chamado Serverless Starter Warehouse. Em outro workspace, defina BUNDLE_VAR_warehouse_id com o ID correspondente antes do deploy. As credenciais não são incorporadas. O leitor precisa de acesso ao warehouse e de USE CATALOG, USE SCHEMA e SELECT nas tabelas consultadas. As páginas analíticas leem a Gold. A página de reconciliação requer também as duas Silver. Não conceda acesso ao detalhe da Silver para leitores que só precisam do relatório público.
+
 O parâmetro exportar vale nao por padrão. Com sim, o Job substitui os diretórios anuais dedicados em /Volumes/<catálogo>/gold/portfolio/2025. Execute uma fonte por vez e aguarde sucesso nas duas antes de baixar. Use extrair=sim para consultar novamente as APIs se desejar atualizar também a landing.
 
 ```bash
@@ -79,6 +93,9 @@ databricks bundle run -p lakehouse pipeline --params fonte=sgs1,ano=2025,extrair
 databricks bundle run -p lakehouse pipeline --params fonte=usgs,ano=2025,extrair=nao,exportar=sim
 python -m scripts.baixar
 python -m scripts.auditar
+python -m scripts.relatorio
+python -m unittest discover -s tests
+node tests/relatorio.cjs
 ```
 
 O script usa o perfil lakehouse. Valida o download temporário antes de substituir a cópia local. A auditoria recalcula em pandas cada grupo e medida das seis Gold, verifica chaves, datas, escopo e limites físicos e compara hashes com o manifesto. O hash detecta mudanças desde a geração e não autentica a origem. Os caminhos internos dos arquivos da Silver são omitidos da cópia. A Gold trimestral simula US$ 10 mil por dia cotado. A nova Gold mensal sísmica inclui frequência, média, máximo e contagem M5+.
@@ -141,7 +158,7 @@ O [modelo sísmico de referência](https://github.com/alexscosta90/lakehouse-sis
 
 Na nova exportação, as seis Gold contêm 332 grupos ao todo. O pico mensal da USGS foi julho, com 4.159 terremotos, dos quais 413 atingiram magnitude 5 ou superior. Na simulação cambial, o terceiro trimestre teve o maior desembolso (R$ 3.596.237 em 66 dias), apesar de o primeiro ter a maior cotação média (R$ 5,8522 em 61 dias). Para comparar preços, use a média. Para dimensionar caixa, leve em conta também a quantidade de dias de compra.
 
-Os oito testes cobrem coleta, integridade, chave duplicada, troca de contagens que preserva o total e navegação nos filtros do painel. Não há publicação automática no GitHub ou no Streamlit Cloud.
+Os 11 testes Python cobrem coleta, integridade, chave duplicada, troca de contagens que preserva o total, navegação no Streamlit, painel nativo, relatório e avaliação temporal. O teste adicional em Node.js verifica os filtros do HTML. O GitHub Actions executa essas verificações sem credenciais do Databricks. O fluxo não publica o projeto.
 
 - [ ] Confirmar com o suporte a aceitação após o prazo oficial de 11/12/2026.
 - [ ] Submeter a trilha SGS 1 com pergunta de compras, decisões e totais. Identificar USGS como exercício complementar.

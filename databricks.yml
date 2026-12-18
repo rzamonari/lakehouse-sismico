@@ -1,11 +1,21 @@
 bundle:
   name: pleno-lakehouse
+variables:
+  warehouse_id:
+    lookup:
+      warehouse: Serverless Starter Warehouse
 sync:
   exclude:
     - snapshot/**
     - dados/**
     - "*.zip"
 resources:
+  dashboards:
+    pleno:
+      display_name: Pleno | Câmbio e sismos 2025
+      file_path: ./dashboards/pleno.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      embed_credentials: false
   jobs:
     pipeline:
       name: pleno-lakehouse
