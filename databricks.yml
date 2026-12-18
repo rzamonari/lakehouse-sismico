@@ -1,5 +1,5 @@
 bundle:
-  name: pleno-lakehouse
+  name: lakehouse-sismico
 variables:
   warehouse_id:
     lookup:
@@ -12,17 +12,17 @@ sync:
 resources:
   dashboards:
     pleno:
-      display_name: Pleno | Câmbio e sismos 2025
+      display_name: Lakehouse Sísmico | Pleno 2025
       file_path: ./dashboards/pleno.lvdash.json
       warehouse_id: ${var.warehouse_id}
       embed_credentials: false
   jobs:
     pipeline:
-      name: pleno-lakehouse
+      name: lakehouse-sismico
       max_concurrent_runs: 1
       parameters:
         - {name: ano, default: "2025"}
-        - {name: fonte, default: "sgs1"}
+        - {name: fonte, default: "usgs"}
         - {name: extrair, default: "sim"}
         - {name: exportar, default: "nao"}
       tasks:

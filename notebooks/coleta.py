@@ -10,7 +10,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 USGS = "https://earthquake.usgs.gov/fdsnws/event/1"
-BCB = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados"
+
 
 
 def janela(ano, mes):
@@ -32,10 +32,7 @@ def validar(fonte, raw, inicio, fim):
         datas = [datetime.fromtimestamp(x["properties"]["time"]/1000, timezone.utc).date()
                  for x in itens]
     else:
-        itens = obj
-        datas = [datetime.strptime(x["data"], "%d/%m/%Y").date() for x in itens]
-        if len(set(datas)) != len(datas):
-            raise ValueError("Dia repetido no SGS")
+        raise ValueError(fonte)
     if not isinstance(itens, list) or not itens or any(not inicio <= d <= fim for d in datas):
         raise ValueError("Fatia vazia ou fora do mês")
     # O horário de geração da resposta USGS muda mesmo sem revisão.
@@ -52,11 +49,6 @@ def baixar(http, fonte, inicio, fim):
         if n > info["maxAllowed"]:
             raise ValueError("Subdivida o mês antes de prosseguir")
         raw = obter(http, USGS+"/query", p)
-    elif fonte == "sgs1":
-        p = dict(formato="json", dataInicial=inicio.strftime("%d/%m/%Y"),
-                 dataFinal=fim.strftime("%d/%m/%Y"))
-        raw = obter(http, BCB, p)
-        n = len(json.loads(raw))
     else:
         raise ValueError(fonte)
     qtd, digest = validar(fonte, raw, inicio, fim)

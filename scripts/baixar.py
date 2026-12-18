@@ -11,12 +11,7 @@ def baixar():
     with TemporaryDirectory() as pasta:
         base = Path(pasta)
         for nome in TABELAS:
-            cat = (
-                "pleno_cambio"
-                if nome.startswith(("cotacoes", "cambio"))
-                else "pleno_sismos"
-            )
-            url = f"dbfs:/Volumes/{cat}/gold/portfolio/2025/{nome}"
+            url = f"dbfs:/Volumes/pleno_sismos/gold/portfolio/2025/{nome}"
             subprocess.run(
                 [
                     "databricks",

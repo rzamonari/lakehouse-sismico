@@ -9,17 +9,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1] / "snapshot"
-TABELAS = [
-    "cotacoes",
-    "eventos",
-    "cambio_mensal",
-    "cambio_trimestral",
-    "cambio_por_faixa",
-    "terremotos_por_mes",
-    "terremotos_por_magnitude",
-    "terremotos_por_regiao",
-]
-
+TABELAS = ['eventos', 'terremotos_por_magnitude', 'terremotos_por_mes', 'terremotos_por_regiao']
 
 def ler(pasta=ROOT):
     dados = {}
@@ -28,7 +18,7 @@ def ler(pasta=ROOT):
         for col in ("dia", "mes", "ocorrido_em", "versao"):
             if col in frame:
                 frame[col] = pd.to_datetime(frame[col], utc=True).dt.tz_localize(None)
-        for col in ("valor", "media", "custo_brl", "minimo", "maximo", "piso_brl"):
+        for col in ("media",):
             if col in frame:
                 frame[col] = frame[col].astype(float)
         dados[nome] = frame
@@ -41,20 +31,16 @@ def exigir(ok, motivo):
 
 
 def verificar(d):
-    c, e = d["cotacoes"].copy(), d["eventos"].copy()
-    for df, key, tempo in [(c, "dia", "dia"), (e, "id", "ocorrido_em")]:
+    e = d["eventos"].copy()
+    for df, key, tempo in [(e, "id", "ocorrido_em")]:
         exigir(len(df) > 0 and df[key].is_unique and df[key].notna().all(), key)
         exigir(df[tempo].dt.year.eq(2025).all() and df.versao.notna().all(), tempo)
-    exigir((c.valor > 0).all() and np.isfinite(c.valor).all(), "valor")
     exigir(e.tipo.eq("earthquake").all() and e.magnitude.ge(2.5).all(), "escopo")
     exigir(
         e.latitude.abs().le(90).all() and e.longitude.abs().le(180).all(), "coordenadas"
     )
     exigir(np.isfinite(e[["magnitude", "profundidade"]]).all().all(), "medidas")
     exigir(e.id.str.strip().ne("").all(), "id vazio")
-    c["mes"] = c.dia.dt.to_period("M").dt.to_timestamp()
-    c["trimestre"] = c.dia.dt.quarter
-    c["piso_brl"] = np.floor(c.valor * 4) / 4
     e["mes"] = e.ocorrido_em.dt.to_period("M").dt.to_timestamp()
     e["regiao"] = e.localidade.str.split(",").str[-1].str.strip().fillna("Sem local")
     e["grau"] = np.floor(e.magnitude).astype(int)
@@ -79,22 +65,6 @@ def verificar(d):
             obj=nome,
         )
 
-    comparar(
-        "cambio_mensal",
-        c,
-        "mes",
-        media=("valor", "mean"),
-        minimo=("valor", "min"),
-        maximo=("valor", "max"),
-    )
-    comparar(
-        "cambio_trimestral",
-        c,
-        "trimestre",
-        media=("valor", "mean"),
-        custo_brl=("valor", lambda x: x.sum() * 10000),
-    )
-    comparar("cambio_por_faixa", c, "piso_brl", media=("valor", "mean"))
     comparar(
         "terremotos_por_mes",
         e,
@@ -132,7 +102,7 @@ def auditar(pasta=ROOT, gerar=False):
             json.dumps(
                 dict(
                     ano=2025,
-                    origem="Unity Catalog (SGS 1 e USGS)",
+                    origem="Unity Catalog (USGS)",
                     auditado_utc=datetime.now(timezone.utc).isoformat(),
                     tabelas=arquivos,
                 ),
@@ -150,4 +120,4 @@ def auditar(pasta=ROOT, gerar=False):
 if __name__ == "__main__":
     dados = auditar(gerar="--gerar" in sys.argv)
     print({nome: len(df) for nome, df in dados.items()})
-    print("Silver e seis Gold reconciliadas por grupo e medida.")
+    print("Silver e três Gold reconciliadas por grupo e medida.")

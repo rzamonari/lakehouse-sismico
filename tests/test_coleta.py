@@ -4,19 +4,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch, Mock
 
-from notebooks.coleta import baixar, executar, janela, validar
+from notebooks.coleta import baixar, executar, janela
 
 
 class Coleta(unittest.TestCase):
     def test_calendario(self):
         self.assertEqual(janela(2024, 2)[1].day, 29)
         self.assertEqual(str(janela(2025, 12)[1]), "2025-12-31")
-
-    def test_dia_duplicado_e_fora(self):
-        item = {"data":"01/01/2025","valor":"6.10"}
-        for rows, mes in [([item,item],1),([item],2),([],1)]:
-            with self.assertRaises(ValueError):
-                validar("sgs1", json.dumps(rows), *janela(2025,mes))
 
     @patch("notebooks.coleta.obter")
     def test_count_divergente(self, obter):
@@ -27,15 +21,19 @@ class Coleta(unittest.TestCase):
             baixar(Mock(),"usgs",*janela(2025,1))
 
     @patch("notebooks.coleta.obter")
-    def test_replay_e_corrupcao(self, obter):
+    def test_replay(self, obter):
         def responder(http,url,p):
-            return json.dumps([{"data":p["dataInicial"],"valor":"5.80"}]).encode()
-        obter.side_effect = responder
+            from datetime import datetime,timezone
+            ts=int(datetime.fromisoformat(p["starttime"]).replace(tzinfo=timezone.utc).timestamp()*1000)
+            if url.endswith("/count"):
+                return b'{"count":1,"maxAllowed":20000}'
+            return json.dumps({"type":"FeatureCollection","metadata":{"count":1},"features":[{"properties":{"time":ts}}]}).encode()
+        obter.side_effect=responder
         with tempfile.TemporaryDirectory() as d:
-            a = executar(d,"sgs1",2025,True)
+            a=executar(d,"usgs",2025,True)
             self.assertEqual(len(a),12)
-            self.assertEqual(a,executar(d,"sgs1",2025,True))
-            arq = Path(next(iter(a)))
-            arq.write_bytes(arq.read_bytes().replace(b"5.80",b"5.81"))
+            self.assertEqual(a,executar(d,"usgs",2025,True))
+            f=Path(next(iter(a)))
+            f.write_bytes(f.read_bytes().replace(b'"time":',b'"mag": 3, "time":'))
             with self.assertRaises(ValueError):
-                executar(d,"sgs1",2025,False)
+                executar(d,"usgs",2025,False)

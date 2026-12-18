@@ -1,35 +1,19 @@
 {
   "ano": 2025,
-  "origem": "Unity Catalog (SGS 1 e USGS)",
-  "auditado_utc": "2026-12-18T02:49:00.516747+00:00",
+  "origem": "Unity Catalog (USGS)",
+  "auditado_utc": "2026-12-18T03:08:52.173591+00:00",
   "tabelas": {
-    "cotacoes": {
-      "linhas": 252,
-      "sha256": "b2404f359df956e25e07ecc9b0cf9be2d5ccfb220250db8a22bc8a9359521654"
-    },
     "eventos": {
       "linhas": 29093,
       "sha256": "be48537aeb6476045a52b3a6aae945202d2ac914f81a70b74c070d21b0f456fa"
     },
-    "cambio_mensal": {
-      "linhas": 12,
-      "sha256": "8f6592e0a0812d18ca89627fcf5ee35c18302f3d76d7a637c3438b1232a3fbdb"
-    },
-    "cambio_trimestral": {
-      "linhas": 4,
-      "sha256": "cf2afc8500752a7b9119f06424712ffff7d2eacca4ef41f12eb6f180d3163a0c"
-    },
-    "cambio_por_faixa": {
-      "linhas": 4,
-      "sha256": "2746b6b3413ec92bbf78d0e24acfaa6168ea296825d98623f8fbf9a1dce72d49"
+    "terremotos_por_magnitude": {
+      "linhas": 7,
+      "sha256": "13c247dc0955fa3846edaa8fea5b8ecb687d82c3eeabd0638d10b6935ddc13c2"
     },
     "terremotos_por_mes": {
       "linhas": 12,
       "sha256": "fd67bfb77c7932c66b19e468f96a3c1474021fda971afbf8332256412d1f8230"
-    },
-    "terremotos_por_magnitude": {
-      "linhas": 7,
-      "sha256": "13c247dc0955fa3846edaa8fea5b8ecb687d82c3eeabd0638d10b6935ddc13c2"
     },
     "terremotos_por_regiao": {
       "linhas": 293,

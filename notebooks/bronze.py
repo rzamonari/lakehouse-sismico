@@ -1,11 +1,13 @@
 # Databricks notebook source
-dbutils.widgets.text("fonte", "sgs1")
+dbutils.widgets.text("fonte", "usgs")
 dbutils.widgets.text("ano", "2025")
 fonte = dbutils.widgets.get("fonte")
 ano = int(dbutils.widgets.get("ano"))
-cat = {"sgs1": "pleno_cambio", "usgs": "pleno_sismos"}[fonte]
+if fonte != "usgs":
+    raise ValueError(fonte)
+cat = "pleno_sismos"
 bronze = f"{cat}.bronze.{fonte}_raw"
-silver = f"{cat}.silver.{'cotacoes' if fonte == 'sgs1' else 'eventos'}"
+silver = f"{cat}.silver.eventos"
 sql = spark.sql
 sql("SET TIME ZONE 'UTC'")
 
@@ -33,7 +35,7 @@ fluxo = (spark.readStream.format("cloudFiles")
 (fluxo.writeStream.format("delta").option("checkpointLocation", ckpt)
  .trigger(availableNow=True).toTable(bronze).awaitTermination())
 
-array = "get_json_object(string(bruto), '$.features')" if fonte == "usgs" else "string(bruto)"
+array = "get_json_object(string(bruto), '$.features')"
 linhas = sql(f"""SELECT arquivo, json_array_length({array}) qtd, sha2(bruto,256) sha
                  FROM {bronze} WHERE ano={ano}""").collect()
 if len(linhas) != len(esperado) or {r.arquivo:(r.qtd,r.sha) for r in linhas} != esperado:

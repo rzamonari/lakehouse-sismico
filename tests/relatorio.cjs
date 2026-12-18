@@ -4,22 +4,13 @@ const vm = require("node:vm");
 const assert = require("node:assert/strict");
 const html = fs.readFileSync("docs/index.html", "utf8");
 const controls = Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],{}]));
-controls.tri.value = "0";
-controls.mag.value = "4";
-controls.usd.value = "10000";
+controls.mag.value = "0";
 vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], {
   document: { getElementById: id => controls[id] }
 }, {timeout:3000});
-assert.match(controls.res.innerHTML, /252/);
 assert.match(controls.conta.textContent, /29\.093/);
-controls.tri.value = "3";
-controls.tri.onchange();
-assert.match(controls.res.innerHTML, /3\.596\.237,00/);
-controls.usd.value = "0";
-controls.usd.oninput();
-assert.match(controls.res.innerHTML, /inválido/);
-controls.mag.value = "5";
+controls.mag.value = "1";
 controls.mag.onchange();
 assert.match(controls.pico.textContent, /413 eventos/);
 assert.equal((controls.barras.innerHTML.match(/<rect/g)||[]).length,12);
-console.log("Filtros de período, compra diária e magnitude validados.");
+console.log("Filtros validados.");

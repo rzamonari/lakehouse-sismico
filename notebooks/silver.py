@@ -1,54 +1,43 @@
 # Databricks notebook source
-dbutils.widgets.text("fonte", "sgs1")
+dbutils.widgets.text("fonte", "usgs")
 dbutils.widgets.text("ano", "2025")
 fonte = dbutils.widgets.get("fonte")
 ano = int(dbutils.widgets.get("ano"))
-cat = {"sgs1": "pleno_cambio", "usgs": "pleno_sismos"}[fonte]
+if fonte != "usgs":
+    raise ValueError(fonte)
+cat = "pleno_sismos"
 bronze = f"{cat}.bronze.{fonte}_raw"
-silver = f"{cat}.silver.{'cotacoes' if fonte == 'sgs1' else 'eventos'}"
+silver = f"{cat}.silver.eventos"
 sql = spark.sql
 sql("SET TIME ZONE 'UTC'")
 
 # Recalcula os candidatos sobre todo o histórico para resolver revisões entre anos.
-if fonte == "sgs1":
-    contrato = """dia DATE COMMENT 'Data de referência do SGS 1',
-        valor DECIMAL(14,6) COMMENT 'Reais por dólar americano, venda'"""
-    origem = f"""SELECT try_to_timestamp(x.data,'dd/MM/yyyy')::DATE dia,
-        try_cast(x.valor AS DECIMAL(14,6)) valor,
-        timestampadd(MICROSECOND, cast(substr(element_at(split(arquivo,'/'),-1),15,6) AS INT),
-            to_timestamp(left(element_at(split(arquivo,'/'),-1),14),'yyyyMMddHHmmss')) versao,
-        arquivo FROM (SELECT arquivo, explode(from_json(string(bruto),
-        'ARRAY<STRUCT<data:STRING,valor:STRING>>')) x FROM {bronze})"""
-    chave = "dia"
-    regras = {"cotacao_invalida":"valor IS NULL OR valor <= 0",
-              "data_futura":"dia > current_date()"}
-    escopo = "true"
-else:
-    contrato = """id STRING COMMENT 'Identificador USGS',
-        ocorrido_em TIMESTAMP COMMENT 'Instante UTC',
-        tipo STRING COMMENT 'Classificação USGS',
-        magnitude DOUBLE COMMENT 'Magnitude publicada',
-        localidade STRING COMMENT 'Descrição place',
-        longitude DOUBLE COMMENT 'Graus leste',
-        latitude DOUBLE COMMENT 'Graus norte',
-        profundidade DOUBLE COMMENT 'Quilômetros, admite negativos'"""
-    origem = f"""SELECT x.id id, timestamp_millis(x.properties.time) ocorrido_em,
-        x.properties.type tipo, x.properties.mag magnitude, x.properties.place localidade,
-        get(x.geometry.coordinates,0) longitude, get(x.geometry.coordinates,1) latitude,
-        get(x.geometry.coordinates,2) profundidade,
-        timestamp_millis(x.properties.updated) versao, arquivo
-        FROM (SELECT arquivo, explode(from_json(string(bruto),
-        'STRUCT<features:ARRAY<STRUCT<id:STRING,properties:STRUCT<time:BIGINT,updated:BIGINT,type:STRING,mag:DOUBLE,place:STRING>,geometry:STRUCT<coordinates:ARRAY<DOUBLE>>>>>').features) x
-        FROM {bronze})"""
-    chave = "id"
-    regras = {"coordenadas":"latitude IS NULL OR longitude IS NULL OR abs(latitude)>90 OR abs(longitude)>180",
-              "tempo":"ocorrido_em IS NULL OR ocorrido_em > current_timestamp()",
-              "profundidade_invalida":"profundidade IS NULL OR isnan(profundidade) OR abs(profundidade) = double('Infinity')",
-              "classificacao":"tipo IS NULL OR magnitude IS NULL OR magnitude < 2.5 OR isnan(magnitude) OR magnitude = double('Infinity')"}
-    escopo = "tipo = 'earthquake'"
+contrato = """id STRING COMMENT 'Identificador USGS',
+    ocorrido_em TIMESTAMP COMMENT 'Instante UTC',
+    tipo STRING COMMENT 'Classificação USGS',
+    magnitude DOUBLE COMMENT 'Magnitude publicada',
+    localidade STRING COMMENT 'Descrição place',
+    longitude DOUBLE COMMENT 'Graus leste',
+    latitude DOUBLE COMMENT 'Graus norte',
+    profundidade DOUBLE COMMENT 'Quilômetros, admite negativos'"""
+origem = f"""SELECT x.id id, timestamp_millis(x.properties.time) ocorrido_em,
+    x.properties.type tipo, x.properties.mag magnitude, x.properties.place localidade,
+    get(x.geometry.coordinates,0) longitude, get(x.geometry.coordinates,1) latitude,
+    get(x.geometry.coordinates,2) profundidade,
+    timestamp_millis(x.properties.updated) versao, arquivo
+    FROM (SELECT arquivo, explode(from_json(string(bruto),
+    'STRUCT<features:ARRAY<STRUCT<id:STRING,properties:STRUCT<time:BIGINT,updated:BIGINT,type:STRING,mag:DOUBLE,place:STRING>,geometry:STRUCT<coordinates:ARRAY<DOUBLE>>>>>').features) x
+    FROM {bronze})"""
+chave = "id"
+regras = {"coordenadas":"latitude IS NULL OR longitude IS NULL OR abs(latitude)>90 OR abs(longitude)>180",
+          "tempo":"ocorrido_em IS NULL OR ocorrido_em > current_timestamp()",
+          "profundidade_invalida":"profundidade IS NULL OR isnan(profundidade) OR abs(profundidade) = double('Infinity')",
+          "classificacao":"tipo IS NULL OR magnitude IS NULL OR magnitude < 2.5 OR isnan(magnitude) OR magnitude = double('Infinity')"}
+escopo = "tipo = 'earthquake'"
+
 
 sql(f"""CREATE TABLE IF NOT EXISTS {silver} ({contrato},
-    versao TIMESTAMP COMMENT 'updated USGS ou captura UTC do SGS',
+    versao TIMESTAMP COMMENT 'updated USGS',
     arquivo STRING COMMENT 'Caminho da evidência na landing')
     USING DELTA COMMENT 'Uma linha vigente por {chave} da fonte {fonte}'""")
 sql(f"CREATE OR REPLACE TEMP VIEW candidatas AS {origem}")

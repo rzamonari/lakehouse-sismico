@@ -68,48 +68,7 @@ def montar():
             )
         )
 
-    c = "pleno_cambio.gold.cambio_"
     s = "pleno_sismos.gold.terremotos_por_"
-    g = pagina(
-        "preco",
-        "Preço do dólar",
-        "SGS 1 • Venda em reais por dólar. Cada dia publicado tem o mesmo peso na média mensal.",
-    )
-    grafico(
-        g,
-        "mensal",
-        "Cotação média por mês",
-        f"SELECT mes grupo, media valor FROM {c}mensal WHERE year(mes)=2025 ORDER BY mes",
-        "Mês",
-        "R$ / US$",
-        True,
-        True,
-    )
-    grafico(
-        g,
-        "faixas",
-        "Dias publicados por faixa de R$ 0,25",
-        f"SELECT cast(piso_brl as string) grupo, quantidade valor FROM {c}por_faixa WHERE ano=2025 ORDER BY piso_brl",
-        "Piso da faixa (R$)",
-        "Dias",
-    )
-    g = pagina(
-        "caixa",
-        "Planejamento de caixa",
-        "Cenário histórico de compra de US$ 10 mil por dia publicado. O desembolso varia com a cotação e a quantidade de dias.",
-    )
-    for col, titulo, un in [
-        ("custo_brl", "Desembolso simulado", "R$"),
-        ("quantidade", "Dias publicados", "Dias"),
-    ]:
-        grafico(
-            g,
-            col,
-            titulo,
-            f"SELECT concat('T',trimestre) grupo, {col} valor FROM {c}trimestral WHERE ano=2025 ORDER BY trimestre",
-            "Trimestre",
-            un,
-        )
     g = pagina(
         "sismos",
         "Atividade sísmica",
@@ -128,19 +87,15 @@ def montar():
             "Eventos",
             data=True,
         )
+    g = pagina("perfil","Perfil dos terremotos","O primeiro grau começa em 2,5. A região é aproximada a partir do texto de localização.")
+    grafico(g,"graus","Distribuição por magnitude",f"SELECT cast(grau as string) grupo, quantidade valor FROM {s}magnitude WHERE ano=2025 ORDER BY grau","Grau","Eventos")
+    grafico(g,"regioes","Dez regiões com mais eventos M5+",f"SELECT regiao grupo, m5_ou_mais valor FROM {s}regiao WHERE ano=2025 ORDER BY valor DESC, grupo LIMIT 10","Região","Eventos M5+")
     g = pagina(
         "controle",
         "Reconciliação",
         "Cada barra representa o mesmo universo dentro da fonte. As quatro alturas devem coincidir. A auditoria local verifica também grupos e medidas.",
     )
     for nome, tabela, tempo, prefixo, grupos in [
-        (
-            "Câmbio",
-            "pleno_cambio.silver.cotacoes",
-            "dia",
-            c,
-            ["mensal", "trimestral", "por_faixa"],
-        ),
         (
             "Sismos",
             "pleno_sismos.silver.eventos",
