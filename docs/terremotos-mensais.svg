@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" role="img">
+<title>Terremotos por mês em 2025, com magnitude a partir de 2,5</title>
+<rect width="960" height="330" rx="12" fill="#101c2b"/>
+<g font-family="Arial,sans-serif" fill="#edf5ff">
+<text x="30" y="40" font-size="23" font-weight="bold">Terremotos por mês</text>
+<text x="930" y="39" text-anchor="end" font-size="16" fill="#b4c8df">USGS  /  2025  ·  M ≥ 2,5</text>
+<path d="M30 270H930 M30 185H930 M30 100H930" stroke="#304256"/>
+<g text-anchor="middle" font-size="16">
+<rect x="45" y="178" width="44" height="92" rx="4" fill="#609bd8"/>
+<text x="67" y="166" font-weight="bold">2.239</text>
+<text x="67" y="299" fill="#c3d6ee">Jan</text>
+<rect x="120" y="181" width="44" height="89" rx="4" fill="#609bd8"/>
+<text x="142" y="169" font-weight="bold">2.167</text>
+<text x="142" y="299" fill="#c3d6ee">Fev</text>
+<rect x="195" y="179" width="44" height="91" rx="4" fill="#609bd8"/>
+<text x="217" y="167" font-weight="bold">2.222</text>
+<text x="217" y="299" fill="#c3d6ee">Mar</text>
+<rect x="270" y="184" width="44" height="86" rx="4" fill="#609bd8"/>
+<text x="292" y="172" font-weight="bold">2.113</text>
+<text x="292" y="299" fill="#c3d6ee">Abr</text>
+<rect x="345" y="188" width="44" height="82" rx="4" fill="#609bd8"/>
+<text x="367" y="176" font-weight="bold">2.003</text>
+<text x="367" y="299" fill="#c3d6ee">Mai</text>
+<rect x="420" y="188" width="44" height="82" rx="4" fill="#609bd8"/>
+<text x="442" y="176" font-weight="bold">1.997</text>
+<text x="442" y="299" fill="#c3d6ee">Jun</text>
+<rect x="495" y="100" width="44" height="170" rx="4" fill="#5ce1ba"/>
+<text x="517" y="88" font-weight="bold">4.159</text>
+<text x="517" y="299" fill="#c3d6ee">Jul</text>
+<rect x="570" y="145" width="44" height="125" rx="4" fill="#609bd8"/>
+<text x="592" y="133" font-weight="bold">3.056</text>
+<text x="592" y="299" fill="#c3d6ee">Ago</text>
+<rect x="645" y="174" width="44" height="96" rx="4" fill="#609bd8"/>
+<text x="667" y="162" font-weight="bold">2.348</text>
+<text x="667" y="299" fill="#c3d6ee">Set</text>
+<rect x="720" y="188" width="44" height="82" rx="4" fill="#609bd8"/>
+<text x="742" y="176" font-weight="bold">1.998</text>
+<text x="742" y="299" fill="#c3d6ee">Out</text>
+<rect x="795" y="191" width="44" height="79" rx="4" fill="#609bd8"/>
+<text x="817" y="179" font-weight="bold">1.925</text>
+<text x="817" y="299" fill="#c3d6ee">Nov</text>
+<rect x="870" y="153" width="44" height="117" rx="4" fill="#609bd8"/>
+<text x="892" y="141" font-weight="bold">2.866</text>
+<text x="892" y="299" fill="#c3d6ee">Dez</text>
+</g></g></svg>

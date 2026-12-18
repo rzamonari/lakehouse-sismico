@@ -2,7 +2,7 @@ import json
 import unittest
 
 from scripts.painel import ARQ, montar
-from scripts.relatorio import render, PAGINA
+from scripts.relatorio import GRAFICO, PAGINA, grafico, render
 
 
 class Publicacao(unittest.TestCase):
@@ -20,3 +20,5 @@ class Publicacao(unittest.TestCase):
     def test_html_atualizado(self):
         self.assertEqual(PAGINA.read_text(encoding="utf8"), render())
 
+    def test_grafico_mensal(self):
+        self.assertEqual(GRAFICO.read_text(encoding="utf8"), grafico())

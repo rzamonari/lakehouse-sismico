@@ -28,7 +28,7 @@ details{margin-top:18px;overflow:auto}summary{cursor:pointer;font-weight:650}foo
 <p>Dos 29.336 registros originais, 243 eram de outros tipos. Os 29.093 terremotos restantes formam a base das análises por mês, magnitude e região.</p>
 <table><thead><tr><th>Tabela</th><th>Linhas</th><th>Itens representados</th></tr></thead><tbody id="tabelas"></tbody></table>
 <p id="audit"></p><p>Cada tabela Gold agrupa os mesmos terremotos por um critério diferente. Para conferir os totais, compare cada uma separadamente com a Silver.</p></section>
-<footer>Fonte · <a href="https://earthquake.usgs.gov/fdsnws/event/1/">USGS</a> · Recorte histórico de 2025</footer></main>
+<footer>Fonte · <a href="https://earthquake.usgs.gov/fdsnws/event/1/">USGS</a> · Recorte histórico de 2025<p><strong>Autor</strong><br>Ricardo Zamonari</p></footer></main>
 <script>
 const d={"m": [[2239, 152, 7.1], [2167, 129, 7.6], [2222, 115, 7.7], [2113, 156, 6.9], [2003, 143, 7.4], [1997, 118, 6.6], [4159, 413, 8.8], [3056, 219, 7.5], [2348, 194, 7.8], [1998, 178, 7.6], [1925, 153, 6.8], [2866, 158, 7.6]], "data": "2026-12-18", "tabelas": [["eventos", 29093, 29093], ["terremotos_por_magnitude", 7, 29093], ["terremotos_por_mes", 12, 29093], ["terremotos_por_regiao", 293, 29093]]}, el=id=>document.getElementById(id), num=(v,k=0)=>v.toLocaleString('pt-BR',{minimumFractionDigits:k,maximumFractionDigits:k}),mes='Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez'.split(' ');
 function plot(id,vs,offset,line){

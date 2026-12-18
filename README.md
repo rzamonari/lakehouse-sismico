@@ -1,79 +1,170 @@
 # Lakehouse Sísmico | Pleno 2025
 
-Em que mês ocorreram mais terremotos em 2025? Quais regiões concentraram os eventos de magnitude 5 ou superior? Para responder a essas perguntas, o pipeline processa os registros mundiais do [USGS](https://earthquake.usgs.gov/fdsnws/event/1/) no Databricks, com magnitude mínima de 2,5.
+**Em que mês o USGS registrou mais terremotos e quais regiões concentraram os eventos de magnitude 5 ou superior?** O pipeline coleta o catálogo mundial do USGS, mantém a revisão mais recente de cada evento e organiza os dados por mês, magnitude e região no Databricks.
 
-**Julho teve o maior número de registros**, com 4.159 dos 29.093 terremotos do ano. Naquele mês, 413 atingiram magnitude 5 ou superior.
+[Relatório interativo](docs/index.html) · [Validação dos dados](docs/VALIDACAO.md) · [Consultas SQL](consultas.sql) · [Como reproduzir](#como-reproduzir)
 
-Dos 2.128 eventos de magnitude 5 ou superior no ano, 508 ficaram no grupo `Russia`, 144 em `Indonesia` e 127 em `Japan`. O agrupamento usa o trecho final da descrição de localização do USGS. Esses rótulos não delimitam fronteiras geográficas. A cobertura dos instrumentos também influencia as contagens, por isso o ranking não mede risco geológico.
+| Terremotos em 2025 | Magnitude ≥ 5 | Maior magnitude | Mês com mais registros |
+|---:|---:|---:|---|
+| **29.093** | **2.128** | **8,8** | **Julho · 4.159** |
 
-[Relatório interativo](docs/index.html) · [Validação](docs/VALIDACAO.md) · [Consultas SQL](consultas.sql) · [Bundle](databricks.yml)
+## Mapa de evidências
 
-## Explorar sem Databricks
+| # | Requisito | Onde conferir |
+|---:|---|---|
+| 1 | Catálogo, schemas e volumes | [Provisionamento na Bronze](notebooks/bronze.py) e [arquitetura](#arquitetura-e-camadas) |
+| 2 | Conferência da API até a landing | [Coleta mensal e comparação com `/count`](notebooks/coleta.py) · [12 arquivos e 29.336 registros](docs/VALIDACAO.md) |
+| 3 | Bronze parametrizada | [Widgets e Auto Loader](notebooks/bronze.py) · [Parâmetros do Job](databricks.yml) |
+| 4 | Contrato Silver e MERGE idempotente | [DDL, comentários e controle de versão](notebooks/silver.py) · [Zero alterações no segundo MERGE](docs/VALIDACAO.md) |
+| 5 | Qualidade dos dados | [Sete verificações na Silver](notebooks/silver.py) · [Auditoria independente](scripts/auditar.py) |
+| 6 | Tabelas Gold com reconciliação | [Três agregações SQL](notebooks/gold.py) · [Conferência por grupo e medida](tests/test_snapshot.py) |
+| 7 | Versionamento | [Histórico da branch main](https://github.com/rzamonari/lakehouse-sismico/commits/main/) |
+| 8 | Orquestração e dependências | [Bundle com três tarefas sequenciais](databricks.yml) · [Resultados da carga](docs/VALIDACAO.md) |
+| 9 | Grão, chave, versão e escopo | [Decisões de engenharia](#decisões-de-engenharia) |
+| 10 | Credenciais e acesso | [API pública sem chave](notebooks/coleta.py) · [OAuth na CLI](#como-reproduzir) · [Dashboard sem credenciais incorporadas](databricks.yml) |
 
-Baixe e abra `docs/index.html` no navegador para alternar o corte de magnitude. O relatório funciona offline. Para explorar os epicentros, selecionar meses e baixar os registros em CSV, use o Streamlit com Python 3.12. O mapa-base pode exigir internet.
-
-```bash
-python -m pip install -r requirements.txt
-python -m scripts.auditar
-python -m streamlit run app.py --server.address localhost
-```
-
-No Windows, após instalar as dependências, também é possível abrir `Visualizar.cmd`.
-
-## Arquitetura
+## Arquitetura e camadas
 
 ```mermaid
 flowchart LR
-    A[USGS query e count] --> B[Landing mensal]
-    B --> C[Auto Loader]
-    C --> D[Bronze Delta]
-    D --> E[Silver Delta]
-    E --> F[Gold mensal]
-    E --> G[Gold por magnitude]
-    E --> H[Gold por região]
+    A["USGS<br/>query + count"] --> B["Landing<br/>GeoJSON mensal"]
+    B -->|Auto Loader| C["Bronze<br/>Arquivos Delta"]
+    C -->|explode + MERGE| D["Silver<br/>Evento vigente"]
+    D --> E["Gold<br/>Mês, magnitude e região"]
+    E --> F["Dashboard<br/>Databricks"]
+    D --> G["Parquet<br/>Auditoria local"]
+    E --> G
+    G --> H["Streamlit e HTML"]
 ```
 
-O Unity Catalog gerencia as tabelas Delta e os volumes do catálogo **pleno_sismos**. O [Job](databricks.yml) executa os três notebooks em sequência. Cada etapa só começa após o sucesso da anterior.
+O Unity Catalog gerencia os objetos do catálogo `pleno_sismos`. O volume `bronze.checkpoints` registra o progresso do Auto Loader por fonte e ano.
 
-| Etapa | Grão e decisão |
-|---|---|
-| [Coleta](notebooks/coleta.py) | 12 meses UTC completos, magnitude mínima 2,5. Compara /count, limite da API, metadata.count e tamanho de features. |
-| [Bronze](notebooks/bronze.py) | Um arquivo bruto por linha em bronze.usgs_raw. Auto Loader binaryFile com availableNow e checkpoint por ano. Confere caminho, quantidade e SHA-256. |
-| [Silver](notebooks/silver.py) | Uma revisão vigente por id em silver.eventos. Extrai propriedades e coordenadas, ordena por updated e seleciona earthquake. MERGE aceita apenas versões mais novas. |
-| [Gold](notebooks/gold.py) | Tabelas terremotos_por_mes, terremotos_por_magnitude e terremotos_por_regiao. A soma das quantidades de cada tabela deve coincidir com a Silver. |
+| Camada | Objeto no Unity Catalog | Reconciliação de 2025 |
+|---|---|---:|
+| Landing | `bronze.landing` | 12 arquivos mensais na carga inicial |
+| Bronze | `bronze.usgs_raw` | 29.336 eventos nos 12 arquivos |
+| Silver | `silver.eventos` | 29.093 terremotos após excluir 243 registros de outros tipos |
+| Gold mensal | `gold.terremotos_por_mes` | 12 meses · 29.093 eventos |
+| Gold por magnitude | `gold.terremotos_por_magnitude` | 7 faixas · 29.093 eventos |
+| Gold regional | `gold.terremotos_por_regiao` | 293 grupos · 29.093 eventos |
 
-O volume `bronze.landing` conserva o GeoJSON original. A coleta calcula um hash da lista de eventos de cada mês. Se apenas o horário de geração da resposta mudar, o arquivo anterior continua válido. Quando a lista muda, a coleta grava outro arquivo e preserva o anterior.
+Cada tabela Gold responde a uma pergunta sobre os mesmos terremotos. A reconciliação compara a soma de `quantidade` de cada tabela com a Silver, separadamente.
 
-O Auto Loader registra os arquivos processados em `bronze.checkpoints`. Apagar o checkpoint sem reconstruir a Bronze pode duplicar a ingestão. A Silver e a Gold consideram todos os anos ingeridos. O painel e o relatório local usam o recorte de 2025.
+## Decisões de engenharia
 
-## Executar no Databricks Free Edition
+- **Coleta mensal.** A consulta usa magnitude mínima de 2,5 e meses completos em UTC. Antes de gravar, compara o limite da API, o total de `/count`, o campo `metadata.count` e o tamanho de `features`.
+- **Grão da Bronze.** Cada linha guarda um arquivo original, seu caminho, o ano e o instante de ingestão. O hash da lista de eventos evita uma nova gravação quando só muda o horário de geração do GeoJSON. Uma revisão gera outro arquivo.
+- **Chave e versão da Silver.** A chave é `id`. A versão vem de `properties.updated`, em milissegundos. A Silver lê o histórico da Bronze e ordena as revisões por versão e caminho. O `MERGE` só atualiza a linha se a versão recebida for mais recente.
+- **Escopo.** A seleção de `earthquake` acontece após a escolha da revisão vigente. Uma reclassificação explícita mais recente pode retirar um evento da Silver. A ausência em uma consulta posterior, por si só, não provoca exclusão.
+- **Qualidade.** Coordenadas, data do evento, profundidade, classificação e magnitude, chave, versão e duplicidade por arquivo são verificadas antes do `MERGE`. Qualquer violação interrompe a execução. O menor valor de profundidade observado, −3,42 km, foi preservado.
+- **Reprocessamento.** A Bronze usa `availableNow` e checkpoint próprio. Apagar apenas o checkpoint pode duplicar arquivos já ingeridos. A segunda aplicação imediata do mesmo `MERGE` deve alterar zero linhas.
 
-1. Em Workspace → Create → Git folder, clone `https://github.com/rzamonari/lakehouse-sismico.git` e selecione main.
-2. Use uma identidade com acesso ao compute serverless e permissão para criar o catálogo, schemas, volumes e tabelas ou privilégios equivalentes nos destinos existentes. O dashboard procura o SQL Warehouse Serverless Starter Warehouse. Para outro warehouse, informe o ID em BUNDLE_VAR_warehouse_id.
-3. Na raiz do clone local, autentique a CLI via OAuth e implante o bundle **lakehouse-sismico**.
+## Resultados de 2025
+
+![Terremotos por mês em 2025. Julho registrou 4.159 eventos, seguido de agosto com 3.056.](docs/terremotos-mensais.svg)
+
+Julho concentrou **413 dos 2.128 eventos de magnitude 5 ou superior** do ano, cerca de 19,4%. Foi também o mês da maior magnitude registrada no recorte, 8,8.
+
+| Grupo regional do USGS | Terremotos | Magnitude ≥ 5 |
+|---|---:|---:|
+| Russia | 4.094 | 508 |
+| Indonesia | 1.431 | 144 |
+| Japan | 1.074 | 127 |
+
+**Limites da análise.** A região corresponde ao trecho final de `place` e pode representar um país, uma área marítima ou outra descrição geográfica. A cobertura da rede de instrumentos influencia a quantidade de registros. O ranking não mede risco geológico.
+
+## Dashboard e relatório
+
+O [dashboard do Databricks](dashboards/pleno.lvdash.json) tem três páginas. A primeira acompanha a frequência mensal e os eventos de magnitude 5 ou superior. A segunda compara as faixas de magnitude e as dez regiões com mais eventos desse porte. A terceira confere os totais da Silver e das três Gold.
+
+Para explorar os dados sem acesso ao workspace, baixe e abra [`docs/index.html`](docs/index.html) no navegador. O relatório funciona offline. O [aplicativo Streamlit](app.py) inclui filtros de mês e magnitude, mapa de epicentros e exportação em CSV. O mapa-base pode exigir conexão com a internet.
+
+## Como reproduzir
+
+**Execução local.** Use Python 3.12 e Node.js 22 para executar os mesmos testes da [integração contínua](.github/workflows/qualidade.yml). Os quatro arquivos Parquet necessários já estão no repositório.
 
 ```bash
-databricks auth login --host https://SEU-WORKSPACE --profile lakehouse
-databricks bundle validate -p lakehouse
-databricks bundle deploy -p lakehouse
-databricks bundle run -p lakehouse pipeline --params fonte=usgs,ano=2025,extrair=sim,exportar=nao
-databricks bundle summary -p lakehouse
-```
-
-Pela interface, abra Jobs & Pipelines → lakehouse-sismico → Run now. Para montar o fluxo manualmente, use os notebooks bronze → silver → gold da pasta notebooks, compute serverless e dependência de sucesso entre etapas. Mantenha coleta.py ao lado da Bronze. A opção extrair=nao reaproveita uma landing completa. Evite execuções concorrentes que escrevam nas mesmas tabelas.
-
-O dashboard tem três páginas de atividade, perfil e reconciliação. O leitor precisa de acesso ao warehouse, USE CATALOG, USE SCHEMA e SELECT nos objetos consultados. A reconciliação lê também silver.eventos.
-
-## Atualizar o recorte local e testar
-
-Para renovar o recorte, execute o Job com exportar=sim. Isso substitui os diretórios anuais de exportação no volume gold.portfolio. Após o sucesso do Job, execute os comandos abaixo. O download usa o perfil lakehouse. O último teste requer Node.js.
-
-```bash
-python -m scripts.baixar
+git clone https://github.com/rzamonari/lakehouse-sismico.git
+cd lakehouse-sismico
+python -m pip install -r requirements.txt
 python -m scripts.auditar
-python -m scripts.relatorio
-python -m unittest discover -s tests
+python -m unittest discover -s tests -v
 node tests/relatorio.cjs
+python -m streamlit run app.py --server.address localhost
 ```
 
-Os quatro arquivos Parquet em [snapshot/](snapshot/) são suficientes para uso local. A auditoria recalcula as três Gold a partir da Silver e confere o manifesto. Ao trocar de recorte, revise os números documentados e os testes de regressão de 2025. O GitHub Actions executa os testes sem credenciais do Databricks.
+No Windows, após instalar as dependências, também é possível iniciar o painel com [Visualizar.cmd](Visualizar.cmd).
+
+**Execução no Databricks Free Edition.** Use a CLI com suporte a bundles, compute serverless e acesso ao Unity Catalog. A identidade do Job precisa criar os objetos ou ter permissões equivalentes nos destinos existentes.
+
+1. Em **Workspace → Create → Git folder**, clone o repositório e selecione `main`. Na raiz do clone local, substitua o endereço abaixo pelo do workspace e autentique-se via OAuth.
+
+   ```bash
+   databricks auth login --host https://SEU-WORKSPACE --profile lakehouse
+   ```
+
+2. Valide e implante o bundle. O dashboard procura o warehouse `Serverless Starter Warehouse`. Para usar outro, defina a variável de ambiente `BUNDLE_VAR_warehouse_id` com o ID correspondente.
+
+   ```bash
+   databricks bundle validate -p lakehouse
+   databricks bundle deploy -p lakehouse
+   databricks bundle summary -p lakehouse
+   ```
+
+3. Execute a primeira carga. O Job `lakehouse-sismico` encadeia Bronze, Silver e Gold. Cada tarefa aguarda o sucesso da anterior. Pela interface, use **Jobs & Pipelines → lakehouse-sismico → Run now**.
+
+   ```bash
+   databricks bundle run -p lakehouse pipeline --params fonte=usgs,ano=2025,extrair=sim,exportar=nao
+   ```
+
+4. Para reprocessar uma landing completa sem consultar a API, use `extrair=nao`. O parâmetro `exportar=sim` substitui os diretórios anuais de exportação no volume `gold.portfolio`.
+
+   ```bash
+   databricks bundle run -p lakehouse pipeline --params fonte=usgs,ano=2025,extrair=nao,exportar=sim
+   ```
+
+5. Após a conclusão do Job, baixe o recorte de 2025, confira os dados e regenere o relatório. O download usa o perfil `lakehouse`.
+
+   ```bash
+   python -m scripts.baixar
+   python -m scripts.auditar
+   python -m scripts.relatorio
+   ```
+
+O parâmetro `ano` limita a ingestão. A Silver e a Gold consideram todos os anos ingeridos. O dashboard e a auditoria local usam 2025. Para consultar o painel, o leitor precisa de acesso ao warehouse e de `USE CATALOG`, `USE SCHEMA` e `SELECT` nos objetos consultados, incluindo `silver.eventos` na página de reconciliação.
+
+## Estrutura do repositório
+
+```text
+lakehouse-sismico/
+├── databricks.yml                 # Job e dashboard
+├── notebooks/
+│   ├── coleta.py                  # Cliente USGS e validação das respostas
+│   ├── bronze.py                  # Volumes, Auto Loader e reconciliação
+│   ├── silver.py                  # Contrato, qualidade e MERGE
+│   └── gold.py                    # Agregações e exportação
+├── dashboards/
+│   └── pleno.lvdash.json          # Painel nativo do Databricks
+├── docs/
+│   ├── index.html                 # Relatório interativo
+│   ├── terremotos-mensais.svg     # Frequência mensal em 2025
+│   └── VALIDACAO.md               # Evidências e critérios de qualidade
+├── snapshot/                      # Quatro Parquet e manifesto SHA-256
+├── scripts/                       # Download, auditoria e geração dos painéis
+├── tests/                         # Testes Python e JavaScript
+├── .github/workflows/qualidade.yml
+├── consultas.sql                  # Indicadores e histórico Delta
+├── app.py                         # Streamlit
+├── Visualizar.cmd                 # Inicialização no Windows
+└── requirements.txt               # Dependências do ambiente local
+```
+
+## Fontes e atribuição
+
+- **Dados sísmicos** — [U.S. Geological Survey, Earthquake Catalog](https://earthquake.usgs.gov/earthquakes/search/).
+- **Consulta e contagem** — [USGS FDSN Event Web Service](https://earthquake.usgs.gov/fdsnws/event/1/).
+- **Formato dos eventos** — [Especificação GeoJSON do USGS](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php).
+
+## Autor
+
+[Ricardo Zamonari](https://github.com/rzamonari)
