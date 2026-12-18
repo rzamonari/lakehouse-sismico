@@ -1,4 +1,6 @@
-# Lakehouse Pleno | câmbio e sismos em 2025
+# Lakehouse Sísmico e Cambial | Pleno 2025
+
+Este repositório reúne o pipeline medalhão de terremotos no Databricks e o projeto de câmbio. Os notebooks originais das aulas estão na raiz ([Bronze](bronze_ingestao.py), [Silver](03_silver.py) e [Gold](04_gold.py)). O Job do Pleno executa os arquivos de [notebooks/](notebooks/) com o parâmetro `fonte=usgs` para terremotos ou `fonte=sgs1` para câmbio.
 
 **Como o preço e o número de dias cotados afetam o caixa de uma empresa que compra dólares diariamente?** Em 2025, o primeiro trimestre teve o maior preço médio, mas o terceiro exigiu mais caixa na simulação. A análise complementar de terremotos usa o mesmo pipeline e permanece separada do estudo de câmbio.
 
@@ -67,7 +69,7 @@ Os catálogos próprios pleno_cambio e pleno_sismos isolam as fontes e preservam
 
 ### Git Folder e Job
 
-1. Criar um repositório GitHub vazio, associar o remoto e publicar a main após revisão. No Databricks, conectar a conta GitHub em Settings → Linked accounts. Em Workspace → Create → Git folder, clonar pela URL e selecionar main. Para evoluir, criar uma branch no Git Folder, fazer commits por etapa, abrir PR e integrar na main.
+1. No Databricks, conectar a conta GitHub em Settings → Linked accounts. Em Workspace → Create → Git folder, clonar `https://github.com/rzamonari/lakehouse-sismico.git` e selecionar main. Para evoluir, criar uma branch no Git Folder, fazer commits por etapa, abrir PR e integrar na main.
 2. Usar Databricks CLI com suporte a bundles e login OAuth. Na raiz do clone, executar os comandos abaixo. O perfil deve apontar ao workspace Free Edition pretendido. A CLI lê as credenciais fora do repositório.
 3. Em Jobs & Pipelines, abrir o Job com sufixo pleno-lakehouse, conferir os parâmetros em Run now with different parameters e acompanhar a saída de cada task. Para reproduzir manualmente na UI, criar Job com compute serverless, concorrência 1, parâmetros ano=2025, fonte=sgs1 e extrair=sim. Criar três tasks Notebook a partir da pasta notebooks no Git Folder, bronze → silver → gold, cada uma dependente do sucesso da anterior. Os parâmetros do Job são propagados aos widgets. Manter coleta.py ao lado de bronze.py. Evitar dois Jobs escrevendo no mesmo destino.
 
@@ -162,7 +164,7 @@ Os 11 testes Python cobrem coleta, integridade, chave duplicada, troca de contag
 
 - [ ] Confirmar com o suporte a aceitação após o prazo oficial de 11/12/2026.
 - [ ] Submeter a trilha SGS 1 com pergunta de compras, decisões e totais. Identificar USGS como exercício complementar.
-- [ ] Revisar o histórico por segredos, publicar main, conferir acesso público sem login e sincronizar o Git Folder.
+- [ ] Conferir acesso público sem login e sincronizar o Git Folder.
 - [ ] Anexar print do run SGS com as três tasks verdes, saídas de qualidade e segundo MERGE, conferências e relato da falha corrigida.
 - [ ] Preencher o formulário da plataforma com o link público.
 
