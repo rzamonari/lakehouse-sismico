@@ -1,8 +1,10 @@
 # Lakehouse Sísmico | Pleno 2025
 
-Quais meses concentraram mais terremotos e onde ocorreram mais eventos de magnitude 5 ou superior? O projeto acompanha o catálogo mundial do [USGS](https://earthquake.usgs.gov/fdsnws/event/1/) desde a coleta até as consultas analíticas no Databricks.
+Em que mês ocorreram mais terremotos em 2025? Quais regiões concentraram os eventos de magnitude 5 ou superior? Para responder a essas perguntas, o pipeline processa os registros mundiais do [USGS](https://earthquake.usgs.gov/fdsnws/event/1/) no Databricks, com magnitude mínima de 2,5.
 
-**Em julho de 2025 ocorreram 4.159 terremotos no recorte, dos quais 413 tiveram magnitude pelo menos 5.** A frequência observada depende da cobertura instrumental e não mede risco geológico.
+**Julho teve o maior número de registros**, com 4.159 dos 29.093 terremotos do ano. Naquele mês, 413 atingiram magnitude 5 ou superior.
+
+Dos 2.128 eventos de magnitude 5 ou superior no ano, 508 ficaram no grupo `Russia`, 144 em `Indonesia` e 127 em `Japan`. O agrupamento usa o trecho final da descrição de localização do USGS. Esses rótulos não delimitam fronteiras geográficas. A cobertura dos instrumentos também influencia as contagens, por isso o ranking não mede risco geológico.
 
 [Relatório interativo](docs/index.html) · [Validação](docs/VALIDACAO.md) · [Consultas SQL](consultas.sql) · [Bundle](databricks.yml)
 
@@ -31,7 +33,7 @@ flowchart LR
     E --> H[Gold por região]
 ```
 
-O Unity Catalog gerencia as tabelas Delta e volumes no catálogo **pleno_sismos**. O Job executa os arquivos de [notebooks/](notebooks/). Os notebooks originais das aulas permanecem na raiz como referência e não fazem parte desse Job.
+O Unity Catalog gerencia as tabelas Delta e os volumes do catálogo **pleno_sismos**. O [Job](databricks.yml) executa os três notebooks em sequência. Cada etapa só começa após o sucesso da anterior.
 
 | Etapa | Grão e decisão |
 |---|---|
@@ -40,7 +42,9 @@ O Unity Catalog gerencia as tabelas Delta e volumes no catálogo **pleno_sismos*
 | [Silver](notebooks/silver.py) | Uma revisão vigente por id em silver.eventos. Extrai propriedades e coordenadas, ordena por updated e seleciona earthquake. MERGE aceita apenas versões mais novas. |
 | [Gold](notebooks/gold.py) | Tabelas terremotos_por_mes, terremotos_por_magnitude e terremotos_por_regiao. A soma das quantidades de cada tabela deve coincidir com a Silver. |
 
-O volume bronze.landing conserva o GeoJSON original. O hash dos itens evita uma nova gravação quando muda apenas o horário de geração da resposta. Uma revisão gera novo arquivo. O checkpoint fica em bronze.checkpoints. Não remova o checkpoint isoladamente. A Silver e a Gold consideram todos os anos ingeridos. O painel e a exportação local usam 2025.
+O volume `bronze.landing` conserva o GeoJSON original. A coleta calcula um hash da lista de eventos de cada mês. Se apenas o horário de geração da resposta mudar, o arquivo anterior continua válido. Quando a lista muda, a coleta grava outro arquivo e preserva o anterior.
+
+O Auto Loader registra os arquivos processados em `bronze.checkpoints`. Apagar o checkpoint sem reconstruir a Bronze pode duplicar a ingestão. A Silver e a Gold consideram todos os anos ingeridos. O painel e o relatório local usam o recorte de 2025.
 
 ## Executar no Databricks Free Edition
 
@@ -73,5 +77,3 @@ node tests/relatorio.cjs
 ```
 
 Os quatro arquivos Parquet em [snapshot/](snapshot/) são suficientes para uso local. A auditoria recalcula as três Gold a partir da Silver e confere o manifesto. Ao trocar de recorte, revise os números documentados e os testes de regressão de 2025. O GitHub Actions executa os testes sem credenciais do Databricks.
-
-Referência didática: [Lakehouse Sísmico — Empregadados](https://ckoliveiraa.github.io/lakehouse-sismico/).

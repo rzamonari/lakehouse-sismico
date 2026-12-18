@@ -24,10 +24,10 @@ details{margin-top:18px;overflow:auto}summary{cursor:pointer;font-weight:650}foo
 <figure><div id="barras"></div><figcaption>Eventos por mês UTC. O eixo inicia em zero. A cobertura da rede afeta a frequência observada.</figcaption></figure>
 <p id="pico"></p></section>
 <section id="dados"><small>02 / Engenharia de dados</small><h2>Da API aos indicadores</h2>
-<p>12 arquivos mensais do USGS → Auto Loader → Bronze Delta → Silver com revisão mais recente → três Gold do USGS.</p>
-<p>O recorte original do USGS trouxe 29.336 registros. A seleção de terremotos excluiu 243 registros de outros tipos.</p>
+<p>O Auto Loader levou os 12 arquivos mensais do USGS para a Bronze. A Silver manteve a revisão mais recente de cada evento e filtrou os terremotos.</p>
+<p>Dos 29.336 registros originais, 243 eram de outros tipos. Os 29.093 terremotos restantes formam a base das análises por mês, magnitude e região.</p>
 <table><thead><tr><th>Tabela</th><th>Linhas</th><th>Itens representados</th></tr></thead><tbody id="tabelas"></tbody></table>
-<p id="audit"></p><p>As Gold agrupam o mesmo universo de maneiras diferentes. Somar as contagens de tabelas distintas multiplicaria o total.</p></section>
+<p id="audit"></p><p>Cada tabela Gold agrupa os mesmos terremotos por um critério diferente. Para conferir os totais, compare cada uma separadamente com a Silver.</p></section>
 <footer>Fonte · <a href="https://earthquake.usgs.gov/fdsnws/event/1/">USGS</a> · Recorte histórico de 2025</footer></main>
 <script>
 const d=__DADOS__, el=id=>document.getElementById(id), num=(v,k=0)=>v.toLocaleString('pt-BR',{minimumFractionDigits:k,maximumFractionDigits:k}),mes='Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez'.split(' ');
